@@ -1,0 +1,12 @@
+# State files
+state.json
+
+# Node
+node_modules/
+
+# Logs
+*.log
+
+# IDE
+.vscode/
+.idea/

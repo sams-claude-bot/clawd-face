@@ -1,0 +1,101 @@
+#!/bin/bash
+# Clawd Face Control CLI
+# Usage: clawd-face <command> [args]
+#
+# Commands:
+#   thinking [task]  - Set thinking mode with optional task description
+#   done [--happy]   - Set done/ready mode
+#   sleep            - Set sleeping mode
+#   weather <text>   - Update weather display
+#   event <text>     - Update next event display
+#   status           - Get current state
+#   start            - Start the face server
+#   stop             - Stop the face server
+
+FACE_URL="${CLAWD_FACE_URL:-http://localhost:8888}"
+FACE_DIR="$(dirname "$(readlink -f "$0")")"
+
+case "$1" in
+  thinking)
+    shift
+    TASK="$*"
+    if [ -n "$TASK" ]; then
+      curl -sS -X POST "$FACE_URL/api/thinking" \
+        -H "Content-Type: application/json" \
+        -d "{\"task\": \"$TASK\"}" > /dev/null
+    else
+      curl -sS -X POST "$FACE_URL/api/thinking" > /dev/null
+    fi
+    ;;
+    
+  done)
+    if [ "$2" = "--happy" ] || [ "$2" = "-h" ]; then
+      curl -sS -X POST "$FACE_URL/api/done" \
+        -H "Content-Type: application/json" \
+        -d '{"happy": true}' > /dev/null
+    else
+      curl -sS -X POST "$FACE_URL/api/done" > /dev/null
+    fi
+    ;;
+    
+  sleep)
+    curl -sS -X POST "$FACE_URL/api/sleep" > /dev/null
+    ;;
+    
+  weather)
+    shift
+    TEXT="$*"
+    curl -sS -X POST "$FACE_URL/api/state" \
+      -H "Content-Type: application/json" \
+      -d "{\"weather\": \"$TEXT\"}" > /dev/null
+    ;;
+    
+  event)
+    shift
+    TEXT="$*"
+    curl -sS -X POST "$FACE_URL/api/state" \
+      -H "Content-Type: application/json" \
+      -d "{\"nextEvent\": \"$TEXT\"}" > /dev/null
+    ;;
+    
+  status)
+    curl -sS "$FACE_URL/api/state" | jq .
+    ;;
+    
+  start)
+    cd "$FACE_DIR"
+    if pgrep -f "node.*server.js" > /dev/null; then
+      echo "Face server already running"
+    else
+      nohup node server.js > /tmp/clawd-face.log 2>&1 &
+      sleep 1
+      echo "Face server started on $FACE_URL"
+    fi
+    ;;
+    
+  stop)
+    pkill -f "node.*face/server.js" && echo "Face server stopped" || echo "Face server not running"
+    ;;
+    
+  *)
+    echo "Clawd Face Control"
+    echo ""
+    echo "Usage: clawd-face <command> [args]"
+    echo ""
+    echo "Commands:"
+    echo "  thinking [task]  - Set thinking mode with optional task"
+    echo "  done [--happy]   - Set done/ready mode (--happy for smile)"
+    echo "  sleep            - Set sleeping mode"
+    echo "  weather <text>   - Update weather display"
+    echo "  event <text>     - Update next event display"
+    echo "  status           - Get current state"
+    echo "  start            - Start the face server"
+    echo "  stop             - Stop the face server"
+    echo ""
+    echo "Examples:"
+    echo "  clawd-face thinking 'Processing your request...'"
+    echo "  clawd-face done --happy"
+    echo "  clawd-face weather '72°F Sunny'"
+    echo "  clawd-face event '3:00 PM - Team meeting'"
+    ;;
+esac
